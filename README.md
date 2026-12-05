@@ -1,2 +1,24 @@
-# UE59.OSSWASM_SampleBuildServer
-Online Subsystem WASM build sample for dedicated server
+# UE59.OSSWASM_SampleBuildClientServer
+Sample for the OSS WASM plugin: Third Person template with a Wasm web client, a Windows dedicated server and a Windows client.
+
+## Test every feature with the number keys
+After packaging, press **1-9** in the game (H shows the list): guest login, server list, join, direct connect,
+score, top 10, cloud save, achievements, status and backend ping. Results show on screen and in the log.
+Details, expected output and the backend settings (self-hosted `http://localhost:3000` or the hosted
+`https://ossb.ohmcodes.com`): [docs/test-keys.md](docs/test-keys.md).
+
+| Key | Action |
+|---|---|
+| 1 | Login as guest |
+| 2 | Server list |
+| 3 | Join the first server (ticket + travel) |
+| 4 | Direct connect to `127.0.0.1:7777` |
+| 5 | Submit a random score to leaderboard `sample` |
+| 6 | Top 10 of `sample` |
+| 7 | Cloud save `slot1`, read it back |
+| 8 | Achievements |
+| 9 | Status (backend, Game ID, login, server, ping) |
+
+## Scripts (`scripts/`)
+`build.ps1` (compile), `package.ps1`, `run-server.ps1` (`-Port -Name -BackendUrl -GameId -BuildKey -PublicAddress`; server key from
+`$env:OSSWASM_SERVER_KEY`), `run-client.ps1` (`-Instance -BackendUrl -GameId -BuildKey`), `serve-web.ps1`.

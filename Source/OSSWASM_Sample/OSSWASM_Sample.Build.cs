@@ -10,6 +10,9 @@ public class OSSWASM_Sample : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
 
+		// Key-number test harness (WasmOssSampleHarness): talks to the OSS WASM plugin and listens for keys through Slate.
+		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystemWASM", "Slate", "SlateCore", "ApplicationCore" });
+
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 
 		// Uncomment if you are using Slate UI
