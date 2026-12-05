@@ -7,6 +7,11 @@ score, top 10, cloud save, achievements, status and backend ping. Results show o
 Details, expected output and the backend settings (self-hosted `http://localhost:3000` or the hosted
 `https://ossb.ohmcodes.com`): [docs/test-keys.md](docs/test-keys.md).
 
+**Where the keys live:** they are implemented in C++ (`Source/OSSWASM_Sample/WasmOssSampleHarness.*`, a game instance
+subsystem), so you will not see them inside `BP_ThirdPersonCharacter`. To build the same keys as Blueprint nodes in that
+character (for learning or customising), follow [docs/blueprint-test-keys.md](docs/blueprint-test-keys.md), and start
+with `-WasmOssSampleOff` so the C++ keys do not fire twice.
+
 | Key | Action |
 |---|---|
 | 1 | Login as guest |

@@ -89,3 +89,6 @@ Packaged/
 /play-*.sh
 /*.lock
 
+
+# Local editor connection (not shared)
+.mcp.json
