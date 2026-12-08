@@ -1,4 +1,4 @@
-# Test keys 1-9
+# Test keys
 
 The sample has a built-in test harness (`Source/OSSWASM_Sample/WasmOssSampleHarness.*`). Package the sample, start it,
 press the number keys. No Blueprint, no console, no menu. It works on every map, in the Windows client, the web (Wasm)
@@ -22,7 +22,13 @@ and again on **H**. The number-pad keys work too.
 | 7 | Write cloud slot `slot1` (text with a UTC timestamp), then read it back | `[7] Saved. Reading it back ...` then `[7] Read back OK: "OSS WASM sample save, written ..."`. Needs key 1 |
 | 8 | Achievements list with your progress | `[8] 2 of 5 unlocked:` one line each. `No achievements for this game` when none are configured/published (guide 08). A client cannot report stats; the dedicated server awards achievements |
 | 9 | Status and backend ping | Backend URL, Game ID, build key set/none, game version, logged in or not, connected server (host:port) or `none (offline)`, then `Backend ping: OK, 42 ms` (one `GET /health`). The plugin has no log-out; delete the install save or clear browser storage for a new guest |
+| 0 | Opens a text box: type an invite code, Enter joins, Esc closes | `[0] Joining with code ...`, then `[0] Invite code: ABC123`. A wrong code: `No game with this invite code`. Needs key 1 |
+| C | Create a game: the backend starts a server for you (needs managed servers and a running runner, see the backend's `docs/03-managed-servers.md`) | `[C] Creating a game ...`, then travel and `[C] Invite code: ABC123`. Needs key 1 |
 | H | Show the key list | |
+
+Every server has an invite code: key 3 shows it after joining, key 9 shows it again, and a server prints it in its log
+(`Registered ... invite code ABC123`). A server started with `./scripts/run-server.ps1 -Private` is not in the list and
+can only be joined with the code.
 
 Typical errors (always red, never a crash): `Not logged in. Press 1 first.`, `Login failed: ...` with the backend's
 message or the transport error (backend not running, CORS, wrong URL), `Server list failed: ...`, `Join failed: ...`,

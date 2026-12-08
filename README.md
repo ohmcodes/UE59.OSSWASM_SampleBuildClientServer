@@ -23,7 +23,9 @@ with `-WasmOssSampleOff` so the C++ keys do not fire twice.
 | 7 | Cloud save `slot1`, read it back |
 | 8 | Achievements |
 | 9 | Status (backend, Game ID, login, server, ping) |
+| 0 | Type an invite code and join |
+| C | Create a game: the backend starts a server and gives you the code (needs the server runner) |
 
 ## Scripts (`scripts/`)
-`build.ps1` (compile), `package.ps1`, `run-server.ps1` (`-Port -Name -BackendUrl -GameId -BuildKey -PublicAddress`; server key from
+`build.ps1` (compile), `package.ps1` (`-ServerPlatform Linux` for a Linux server), `pack-server.ps1` (server `.tar.gz` for the portal), `run-server.ps1` (`-Port -Name -BackendUrl -GameId -BuildKey -PublicAddress -Private`; server key from
 `$env:OSSWASM_SERVER_KEY`), `run-client.ps1` (`-Instance -BackendUrl -GameId -BuildKey`), `serve-web.ps1`.

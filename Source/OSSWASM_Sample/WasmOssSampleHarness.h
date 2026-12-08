@@ -8,6 +8,8 @@
 
 class FWasmOssSampleKeys;
 class APlayerController;
+class SEditableTextBox;
+class SWidget;
 class UWasmOssSubsystem;
 
 /**
@@ -18,6 +20,7 @@ class UWasmOssSubsystem;
  *   1 login as guest           4 direct connect (no ticket)    7 cloud save write + read back
  *   2 server list              5 submit a score                8 achievements
  *   3 join first server        6 top 10 of the leaderboard     9 status, backend ping
+ *   0 join by invite code      C create a game (managed servers)
  *
  * Add -WasmOssSampleOff to the command line to turn it off.
  */
@@ -33,6 +36,9 @@ public:
 
 	/** Called by the Slate key listener for a fresh key press. Returns true when the key was one of ours. */
 	bool HandleKey(const FKey& Key);
+
+	bool IsCodeBoxOpen() const { return CodeBox.IsValid(); }
+	void CloseCodeBox();
 
 private:
 	bool CanReceiveKeys() const;
@@ -50,6 +56,11 @@ private:
 	void DoCloudSave();
 	void DoAchievements();
 	void DoStatus();
+	void OpenCodeBox();
+	void DoJoinByCode(const FString& Code);
+	void DoCreateGame();
+	/** Travels with a ticket from an invite code or a created game, and shows the code to share. */
+	void TravelWithTicket(const FString& Tag, bool bOk, const FString& Address, const FString& Ticket, const FString& Error);
 
 	void JoinServer(const FWasmOssServerInfo& Server);
 
@@ -57,4 +68,8 @@ private:
 	FTSTicker::FDelegateHandle HelpTicker;
 	TArray<FWasmOssServerInfo> LastServers;
 	FString LastJoinedName;
+	/** The invite-code input on screen (null while closed). */
+	TSharedPtr<SWidget> CodeBox;
+	TSharedPtr<SEditableTextBox> CodeInput;
+	FTSTicker::FDelegateHandle FocusTicker;
 };

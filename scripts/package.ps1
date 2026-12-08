@@ -4,9 +4,11 @@
 #   ./scripts/package.ps1 -What Server          -> WindowsServer only
 #   ./scripts/package.ps1 -What Client          -> Windows client only
 #   ./scripts/package.ps1 -What Client -ClientPlatform Wasm   -> web client
+#   ./scripts/package.ps1 -What Server -ServerPlatform Linux  -> LinuxServer (needs the cross-compile toolchain)
 param(
     [ValidateSet("Both", "Client", "Server")] [string]$What = "Both",
     [string]$ClientPlatform = "Win64",
+    [ValidateSet("Win64", "Linux")] [string]$ServerPlatform = "Win64",
     [string]$Configuration = "Development"
 )
 . "$PSScriptRoot\config.ps1"
@@ -24,7 +26,13 @@ if ($ClientPlatform -eq "Wasm") {
     if (-not $env:WASM_EMSDK_ROOT) { $env:WASM_EMSDK_ROOT = [Environment]::GetEnvironmentVariable("WASM_EMSDK_ROOT", "User") }
     if (-not $env:WASM_EMSDK_ROOT) { Write-Error "WASM_EMSDK_ROOT is not set (emsdk 6.0.10). See guide 04."; exit 1 }
 }
-if ($What -ne "Client") { $uatArgs += @("-server", "-serverplatform=Win64", "-serverconfig=$Configuration") }
+if ($What -ne "Client") {
+    if ($ServerPlatform -eq "Linux") {
+        if (-not $env:LINUX_MULTIARCH_ROOT) { $env:LINUX_MULTIARCH_ROOT = [Environment]::GetEnvironmentVariable("LINUX_MULTIARCH_ROOT", "Machine") }
+        if (-not $env:LINUX_MULTIARCH_ROOT) { Write-Error "LINUX_MULTIARCH_ROOT is not set: install Epic's Linux cross-compile toolchain (v26_clang-20.1.8-rockylinux8)."; exit 1 }
+    }
+    $uatArgs += @("-server", "-serverplatform=$ServerPlatform", "-serverconfig=$Configuration")
+}
 if ($What -eq "Server") { $uatArgs += "-noclient" }
 
 $name = "package-$What-$ClientPlatform".ToLower()

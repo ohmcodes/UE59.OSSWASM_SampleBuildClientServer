@@ -20,6 +20,11 @@
 #include "WasmOssHttp.h"
 #include "WasmOssSettings.h"
 #include "WasmOssSubsystem.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWasmOssSample, Log, All);
 
@@ -64,7 +69,19 @@ public:
 		{
 			if (UWasmOssSampleHarness* Harness = Owner.Get())
 			{
-				Harness->HandleKey(InKeyEvent.GetKey());
+				// While the code box is open every key belongs to it; Escape closes it.
+				if (Harness->IsCodeBoxOpen())
+				{
+					if (InKeyEvent.GetKey() == EKeys::Escape)
+					{
+						Harness->CloseCodeBox();
+						return true;
+					}
+				}
+				else
+				{
+					Harness->HandleKey(InKeyEvent.GetKey());
+				}
 			}
 		}
 		return false;
@@ -104,6 +121,7 @@ void UWasmOssSampleHarness::Initialize(FSubsystemCollectionBase& Collection)
 void UWasmOssSampleHarness::Deinitialize()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(HelpTicker);
+	CloseCodeBox();
 	if (KeyListener.IsValid() && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(KeyListener);
@@ -162,7 +180,8 @@ bool UWasmOssSampleHarness::HandleKey(const FKey& Key)
 			break;
 		}
 	}
-	if (Number == 0 && Key != EKeys::H)
+	const bool bCodeKey = Key == EKeys::Zero || Key == EKeys::NumPadZero;
+	if (Number == 0 && !bCodeKey && Key != EKeys::H && Key != EKeys::C)
 	{
 		return false;
 	}
@@ -173,6 +192,17 @@ bool UWasmOssSampleHarness::HandleKey(const FKey& Key)
 	if (!Oss())
 	{
 		SayError(TEXT("OSS WASM plugin subsystem not found: is the plugin enabled?"));
+		return true;
+	}
+
+	if (bCodeKey)
+	{
+		OpenCodeBox();
+		return true;
+	}
+	if (Key == EKeys::C)
+	{
+		DoCreateGame();
 		return true;
 	}
 
@@ -203,6 +233,7 @@ void UWasmOssSampleHarness::ShowHelp()
 	Say(TEXT("  4 direct connect (127.0.0.1:7777, no ticket)"), FColor::White, 30.f);
 	Say(TEXT("  5 submit random score to 'sample'    6 top 10 of 'sample'"), FColor::White, 30.f);
 	Say(TEXT("  7 cloud save 'slot1' + read back     8 achievements      9 status + backend ping"), FColor::White, 30.f);
+	Say(TEXT("  0 join by invite code                C create a game and get a code"), FColor::White, 30.f);
 }
 
 bool UWasmOssSampleHarness::RequireLogin(UWasmOssSubsystem* Subsystem) const
@@ -334,7 +365,146 @@ void UWasmOssSampleHarness::JoinServer(const FWasmOssServerInfo& Server)
 		}
 		Self->LastJoinedName = Name;
 		SayOk(FString::Printf(TEXT("[3] Ticket received, travelling to %s (%s) ..."), *Name, *Address));
+		if (!S->GetInviteCode().IsEmpty())
+		{
+			Say(TEXT("[3] Invite code: ") + S->GetInviteCode(), FColor::Yellow, 30.f);
+		}
 	});
+}
+
+// ---- 0 / C: invite codes -------------------------------------------------------------------------------------------
+
+void UWasmOssSampleHarness::OpenCodeBox()
+{
+	if (!RequireLogin(Oss()))
+	{
+		return;
+	}
+	UWorld* World = GetGameInstance()->GetWorld();
+	UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	if (!Viewport || CodeBox.IsValid())
+	{
+		return;
+	}
+
+	TWeakObjectPtr<UWasmOssSampleHarness> Weak(this);
+	SAssignNew(CodeBox, SBox)
+	.HAlign(HAlign_Center)
+	.VAlign(VAlign_Center)
+	[
+		SNew(SBorder)
+		.Padding(20.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
+			[
+				SNew(STextBlock).Text(FText::FromString(TEXT("Invite code (Enter to join, Esc to cancel)")))
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBox).MinDesiredWidth(260.f)
+				[
+					SAssignNew(CodeInput, SEditableTextBox)
+					.HintText(FText::FromString(TEXT("ABC123")))
+					.OnTextCommitted_Lambda([Weak](const FText& Text, ETextCommit::Type Commit)
+					{
+						UWasmOssSampleHarness* Self = Weak.Get();
+						if (Self && Commit == ETextCommit::OnEnter)
+						{
+							const FString Code = Text.ToString();
+							Self->CloseCodeBox();
+							Self->DoJoinByCode(Code);
+						}
+					})
+				]
+			]
+		]
+	];
+	Viewport->AddViewportWidgetContent(CodeBox.ToSharedRef(), 100);
+	if (APlayerController* PC = FirstPC())
+	{
+		PC->SetInputMode(FInputModeUIOnly());
+		PC->SetShowMouseCursor(true);
+	}
+	// Focus on the next frame, otherwise the "0" that opened the box is typed into it.
+	FocusTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+	{
+		if (CodeInput.IsValid())
+		{
+			FSlateApplication::Get().SetKeyboardFocus(CodeInput);
+		}
+		return false;
+	}), 0.f);
+}
+
+void UWasmOssSampleHarness::CloseCodeBox()
+{
+	if (!CodeBox.IsValid())
+	{
+		return;
+	}
+	FTSTicker::GetCoreTicker().RemoveTicker(FocusTicker);
+	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	if (UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr)
+	{
+		Viewport->RemoveViewportWidgetContent(CodeBox.ToSharedRef());
+	}
+	CodeBox.Reset();
+	CodeInput.Reset();
+	if (APlayerController* PC = FirstPC())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+}
+
+void UWasmOssSampleHarness::DoJoinByCode(const FString& Code)
+{
+	Say(FString::Printf(TEXT("[0] Joining with code %s ..."), *Code.ToUpper()));
+	TWeakObjectPtr<UWasmOssSampleHarness> Weak(this);
+	Oss()->JoinByInviteCode(Code, [Weak](bool bOk, const FString& Address, const FString& Ticket, const FString& Error)
+	{
+		if (UWasmOssSampleHarness* Self = Weak.Get())
+		{
+			Self->TravelWithTicket(TEXT("[0]"), bOk, Address, Ticket, Error);
+		}
+	});
+}
+
+void UWasmOssSampleHarness::DoCreateGame()
+{
+	UWasmOssSubsystem* Subsystem = Oss();
+	if (!RequireLogin(Subsystem))
+	{
+		return;
+	}
+	Say(TEXT("[C] Creating a game, waiting for its server to start ..."));
+	TWeakObjectPtr<UWasmOssSampleHarness> Weak(this);
+	Subsystem->CreateRoom(false, 0, [Weak](bool bOk, const FString& Address, const FString& Ticket, const FString& Error)
+	{
+		if (UWasmOssSampleHarness* Self = Weak.Get())
+		{
+			Self->TravelWithTicket(TEXT("[C]"), bOk, Address, Ticket, Error);
+		}
+	});
+}
+
+void UWasmOssSampleHarness::TravelWithTicket(const FString& Tag, bool bOk, const FString& Address, const FString& Ticket, const FString& Error)
+{
+	UWasmOssSubsystem* Subsystem = Oss();
+	if (!bOk || !Subsystem)
+	{
+		SayError(Tag + TEXT(" Failed: ") + Error);
+		return;
+	}
+	if (!Subsystem->TravelToServer(FirstPC(), Address, Ticket))
+	{
+		SayError(Tag + TEXT(" Failed: no player controller"));
+		return;
+	}
+	LastJoinedName = Subsystem->GetInviteCode();
+	SayOk(FString::Printf(TEXT("%s Travelling to %s ..."), *Tag, *Address));
+	Say(FString::Printf(TEXT("%s Invite code: %s (press 9 to see it again)"), *Tag, *Subsystem->GetInviteCode()), FColor::Yellow, 60.f);
 }
 
 // ---- 4 ---------------------------------------------------------------------------------------------------------------
@@ -504,6 +674,10 @@ void UWasmOssSampleHarness::DoStatus()
 		}
 	}
 	Say(TEXT("  Connected server: ") + Connected, FColor::White);
+	if (!Subsystem->GetInviteCode().IsEmpty())
+	{
+		Say(TEXT("  Invite code: ") + Subsystem->GetInviteCode(), FColor::Yellow);
+	}
 	Say(TEXT("  Log out: not offered by the plugin API (restart or clear browser storage for a new guest)."), FColor::White);
 
 	// Ping: time of one GET /health (no login, no token).
