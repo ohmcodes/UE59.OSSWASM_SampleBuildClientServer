@@ -20,6 +20,7 @@
 #include "WasmOssHttp.h"
 #include "WasmOssSettings.h"
 #include "WasmOssSubsystem.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -27,6 +28,10 @@
 #include "Widgets/Text/STextBlock.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWasmOssSample, Log, All);
+
+// A console variable, not only a command-line switch: Play In Editor does not see "Additional Launch Parameters".
+static TAutoConsoleVariable<bool> CVarSampleKeys(TEXT("wasmoss.SampleKeys"), true,
+	TEXT("The sample's C++ test keys. Turn off when you use your own Blueprint keys."));
 
 namespace
 {
@@ -147,7 +152,7 @@ bool UWasmOssSampleHarness::CanReceiveKeys() const
 {
 	UGameInstance* GameInstance = GetGameInstance();
 	UWorld* World = GameInstance ? GameInstance->GetWorld() : nullptr;
-	if (!World || !World->IsGameWorld() || World->GetNetMode() == NM_DedicatedServer)
+	if (!CVarSampleKeys.GetValueOnGameThread() || !World || !World->IsGameWorld() || World->GetNetMode() == NM_DedicatedServer)
 	{
 		return false;
 	}
@@ -180,7 +185,7 @@ bool UWasmOssSampleHarness::HandleKey(const FKey& Key)
 			break;
 		}
 	}
-	const bool bCodeKey = Key == EKeys::Zero || Key == EKeys::NumPadZero;
+	const bool bCodeKey = Key == EKeys::V;
 	if (Number == 0 && !bCodeKey && Key != EKeys::H && Key != EKeys::C)
 	{
 		return false;
@@ -224,7 +229,7 @@ bool UWasmOssSampleHarness::HandleKey(const FKey& Key)
 
 void UWasmOssSampleHarness::ShowHelp()
 {
-	if (!Oss())
+	if (!CVarSampleKeys.GetValueOnGameThread() || !Oss())
 	{
 		return;
 	}
@@ -233,7 +238,7 @@ void UWasmOssSampleHarness::ShowHelp()
 	Say(TEXT("  4 direct connect (127.0.0.1:7777, no ticket)"), FColor::White, 30.f);
 	Say(TEXT("  5 submit random score to 'sample'    6 top 10 of 'sample'"), FColor::White, 30.f);
 	Say(TEXT("  7 cloud save 'slot1' + read back     8 achievements      9 status + backend ping"), FColor::White, 30.f);
-	Say(TEXT("  0 join by invite code                C create a game and get a code"), FColor::White, 30.f);
+	Say(TEXT("  C create a game and get a code       V join by invite code"), FColor::White, 30.f);
 }
 
 bool UWasmOssSampleHarness::RequireLogin(UWasmOssSubsystem* Subsystem) const
@@ -372,7 +377,7 @@ void UWasmOssSampleHarness::JoinServer(const FWasmOssServerInfo& Server)
 	});
 }
 
-// ---- 0 / C: invite codes -------------------------------------------------------------------------------------------
+// ---- C / V: invite codes -------------------------------------------------------------------------------------------
 
 void UWasmOssSampleHarness::OpenCodeBox()
 {
@@ -398,7 +403,7 @@ void UWasmOssSampleHarness::OpenCodeBox()
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 8.f)
 			[
-				SNew(STextBlock).Text(FText::FromString(TEXT("Invite code (Enter to join, Esc to cancel)")))
+				SNew(STextBlock).Text(FText::FromString(TEXT("Invite code (Ctrl+V to paste, Enter to join)")))
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
@@ -418,15 +423,28 @@ void UWasmOssSampleHarness::OpenCodeBox()
 					})
 				]
 			]
-		]
-	];
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0.f, 8.f, 0.f, 0.f)
+			[
+				SNew(SButton)
+				.Text(FText::FromString(TEXT("Close")))
+				.OnClicked_Lambda([Weak]()
+				{
+					if (UWasmOssSampleHarness* Self = Weak.Get())
+					{
+						Self->CloseCodeBox();
+					}
+					return FReply::Handled();
+				})
+			]
+			]
+		];
 	Viewport->AddViewportWidgetContent(CodeBox.ToSharedRef(), 100);
 	if (APlayerController* PC = FirstPC())
 	{
 		PC->SetInputMode(FInputModeUIOnly());
 		PC->SetShowMouseCursor(true);
 	}
-	// Focus on the next frame, otherwise the "0" that opened the box is typed into it.
+	// Focus on the next frame, otherwise the "V" that opened the box is typed into it.
 	FocusTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
 	{
 		if (CodeInput.IsValid())
@@ -460,13 +478,13 @@ void UWasmOssSampleHarness::CloseCodeBox()
 
 void UWasmOssSampleHarness::DoJoinByCode(const FString& Code)
 {
-	Say(FString::Printf(TEXT("[0] Joining with code %s ..."), *Code.ToUpper()));
+	Say(FString::Printf(TEXT("[V] Joining with code %s ..."), *Code.ToUpper()));
 	TWeakObjectPtr<UWasmOssSampleHarness> Weak(this);
 	Oss()->JoinByInviteCode(Code, [Weak](bool bOk, const FString& Address, const FString& Ticket, const FString& Error)
 	{
 		if (UWasmOssSampleHarness* Self = Weak.Get())
 		{
-			Self->TravelWithTicket(TEXT("[0]"), bOk, Address, Ticket, Error);
+			Self->TravelWithTicket(TEXT("[V]"), bOk, Address, Ticket, Error);
 		}
 	});
 }
@@ -492,6 +510,12 @@ void UWasmOssSampleHarness::DoCreateGame()
 void UWasmOssSampleHarness::TravelWithTicket(const FString& Tag, bool bOk, const FString& Address, const FString& Ticket, const FString& Error)
 {
 	UWasmOssSubsystem* Subsystem = Oss();
+	if (Error == TEXT("Cancelled"))
+	{
+		// Seen when the Blueprint keys are active next to these C++ ones: both ask, the second replaces the first.
+		Say(Tag + TEXT(" Replaced by a newer request. Using Blueprint keys too? Console: wasmoss.SampleKeys 0"), FColor::Yellow);
+		return;
+	}
 	if (!bOk || !Subsystem)
 	{
 		SayError(Tag + TEXT(" Failed: ") + Error);
@@ -504,7 +528,7 @@ void UWasmOssSampleHarness::TravelWithTicket(const FString& Tag, bool bOk, const
 	}
 	LastJoinedName = Subsystem->GetInviteCode();
 	SayOk(FString::Printf(TEXT("%s Travelling to %s ..."), *Tag, *Address));
-	Say(FString::Printf(TEXT("%s Invite code: %s (press 9 to see it again)"), *Tag, *Subsystem->GetInviteCode()), FColor::Yellow, 60.f);
+	Say(FString::Printf(TEXT("%s Invite code: %s (press 9 to see it again; a created game's code is on the clipboard)"), *Tag, *Subsystem->GetInviteCode()), FColor::Yellow, 60.f);
 }
 
 // ---- 4 ---------------------------------------------------------------------------------------------------------------

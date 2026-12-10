@@ -23,7 +23,7 @@ with `-WasmOssSampleOff` so the C++ keys do not fire twice.
 | 7 | Cloud save `slot1`, read it back |
 | 8 | Achievements |
 | 9 | Status (backend, Game ID, login, server, ping) |
-| 0 | Type an invite code and join |
+| V | Type an invite code and join |
 | C | Create a game: the backend starts a server and gives you the code (needs the server runner) |
 
 ## Scripts (`scripts/`)

@@ -20,7 +20,7 @@ class UWasmOssSubsystem;
  *   1 login as guest           4 direct connect (no ticket)    7 cloud save write + read back
  *   2 server list              5 submit a score                8 achievements
  *   3 join first server        6 top 10 of the leaderboard     9 status, backend ping
- *   0 join by invite code      C create a game (managed servers)
+ *   C create a game (managed servers)      V join by invite code
  *
  * Add -WasmOssSampleOff to the command line to turn it off.
  */

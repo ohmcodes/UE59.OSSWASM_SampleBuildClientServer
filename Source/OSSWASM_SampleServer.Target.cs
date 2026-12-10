@@ -8,7 +8,9 @@ public class OSSWASM_SampleServerTarget : TargetRules
 	{
 		Type = TargetType.Server;
 		DefaultBuildSettings = BuildSettingsVersion.V8;
-
+        BuildEnvironment = TargetBuildEnvironment.Unique;
+        bUseLoggingInShipping = true;
+        
 		ExtraModuleNames.AddRange(new string[] { "OSSWASM_Sample" });
 	}
 }

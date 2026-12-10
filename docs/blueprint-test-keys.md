@@ -238,6 +238,46 @@ Game Id, Build Key and Game Version are not Blueprint getters; read them in Proj
 
 Errors appear red: `Login failed: ...`, `Server list failed: ...`, `Join failed: ...`.
 
+## Invite codes: keys C and V
+
+Build the plugin first so the two nodes exist. Not built or run in Blueprint.
+
+### Key C - Create Game (needs managed servers and a running runner)
+
+```
+Event  C (Pressed)
+  -> Create Game               (Player Controller: Get Player Controller(0), Public: false, Max Players: 0)
+       On Success (pins: Address, Error)
+         -> Get Game Instance Subsystem (Wasm Oss Subsystem) -> Get Invite Code -> ShowOk( Append("[C] Invite code: ", code) )
+       On Failure
+         -> ShowErr( Append("[C] Create failed: ", Error) )
+```
+The map changes right after On Success, so the message may vanish. Show the code from BeginPlay too
+(Get Invite Code, print it when not empty).
+
+### Key V - Join By Invite Code
+
+1. New Widget Blueprint `WBP_JoinCode`: a **Canvas Panel** with one **Editable Text Box** named `CodeBox`.
+2. In its graph:
+
+```
+CodeBox  On Text Committed (Text, Commit Method)
+  -> Branch (Commit Method == On Enter)
+       True -> Join By Invite Code (Player Controller: Get Owning Player, Code: To String(Text))
+                 On Success -> Set Input Mode Game Only -> Remove from Parent
+                 On Failure -> Print String( Append("[V] Join failed: ", Error) )
+```
+3. Close button: an **Overlay** root with a **Vertical Box** holding `CodeBox` and a **Button** `Button_Close`.
+   Wire `Button_Close` **On Clicked** into the same chain as On Success: Set Input Mode Game Only -> Set Show Mouse
+   Cursor (false) -> Remove from Parent.
+4. In `BP_ThirdPersonCharacter`:
+
+```
+Event  V (Pressed)
+  -> Create Widget (WBP_JoinCode, Owning Player: Get Player Controller(0)) -> Add to Viewport
+  -> Set Input Mode Game And UI (Widget to Focus: the widget) -> CodeBox -> Set Keyboard Focus
+```
+
 ## Not confirmed (check on screen when you build it)
 
 - Exact node search names in your editor build. The names above come from each node's `DisplayName` in the headers:

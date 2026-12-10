@@ -22,7 +22,7 @@ and again on **H**. The number-pad keys work too.
 | 7 | Write cloud slot `slot1` (text with a UTC timestamp), then read it back | `[7] Saved. Reading it back ...` then `[7] Read back OK: "OSS WASM sample save, written ..."`. Needs key 1 |
 | 8 | Achievements list with your progress | `[8] 2 of 5 unlocked:` one line each. `No achievements for this game` when none are configured/published (guide 08). A client cannot report stats; the dedicated server awards achievements |
 | 9 | Status and backend ping | Backend URL, Game ID, build key set/none, game version, logged in or not, connected server (host:port) or `none (offline)`, then `Backend ping: OK, 42 ms` (one `GET /health`). The plugin has no log-out; delete the install save or clear browser storage for a new guest |
-| 0 | Opens a text box: type an invite code, Enter joins, Esc closes | `[0] Joining with code ...`, then `[0] Invite code: ABC123`. A wrong code: `No game with this invite code`. Needs key 1 |
+| V | Opens a text box: type an invite code, Enter joins, Esc closes | `[V] Joining with code ...`, then `[V] Invite code: ABC123`. A wrong code: `No game with this invite code`. Needs key 1 |
 | C | Create a game: the backend starts a server for you (needs managed servers and a running runner, see the backend's `docs/03-managed-servers.md`) | `[C] Creating a game ...`, then travel and `[C] Invite code: ABC123`. Needs key 1 |
 | H | Show the key list | |
 
@@ -82,3 +82,10 @@ launch without touching any file: `-WasmOssBackendUrl=`, `-WasmOssGameId=`, `-Wa
 Slate input pre-processor that watches key presses and never consumes them (the character keeps its own bindings).
 It only reacts while the game viewport has focus (editor), the console is closed and the game is not a dedicated server.
 Every plugin call is the plain C++ API of `UWasmOssSubsystem`: copy a function into your own code to see how a feature is used.
+
+## Notes
+
+- The **V** box has a **Close** button. In Play In Editor, Esc stops play instead of closing the box.
+- **C** puts the invite code on the clipboard: paste it with Ctrl+V in the other player's box.
+- If you also built the Blueprint keys, run `wasmoss.SampleKeys 0` (already set in `DefaultEngine.ini`) or remove one set: otherwise **C** and **V** run
+  twice (two boxes, and `Replaced by a newer request`).
