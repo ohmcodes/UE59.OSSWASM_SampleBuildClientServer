@@ -19,9 +19,9 @@ browser ──wss──► ossb.ohmcodes.com/g/<Game ID>/udp ──UDP──► 
 | Where | Value |
 |---|---|
 | Project Settings > Plugins > OSS WASM | Backend Url `https://ossb.ohmcodes.com`, your Game Id, Build Key |
-| Project Settings > Platforms > Wasm > Page Args | `... -WebRelay=ossb.ohmcodes.com:443/g/<Game ID>` |
+| Project Settings > Platforms > Wasm > Page Args | `... -WebRelay=wss://ossb.ohmcodes.com:443/g/<Game ID>` |
 
-No `https://` or `/udp` in `-WebRelay`. Both settings are baked into the build: change one and you must package again.
+Keep the `wss://` (without it a page on `http://localhost` tries unencrypted `ws://`, which the proxy refuses) and no `/udp`. In the `.ini` file the whole `PageArgs` value must be in quotes, or it is cut at `//`. Both settings are baked into the build: change one and you must package again.
 Never put a server key in the client.
 
 ## 3. A server to join (one of the two)
